@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大阪電子専門学校チャットボット</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#007acc">
+<style>
+body {
+  font-family: "Noto Sans JP", sans-serif;
+  background: #e0f0ff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+}
+.chat-container {
+  width: 400px;
+  background: #fff;
+  border-radius: 15px;
+  box-shadow: 0 0 12px rgba(0,0,0,0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.chat-header {
+  background: #007acc;
+  color: white;
+  padding: 14px;
+  font-size: 18px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chat-header img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.chat-body {
+  padding: 10px;
+  height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 80%;
+}
+.bot { align-self: flex-start; }
+.user { align-self: flex-end; justify-content: flex-end; }
+.bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.bot .bubble { background: #f0f8ff; color: black; }
+.user .bubble { background: #007acc; color: white; }
+.chat-footer {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #ccc;
+  padding: 10px;
+  gap: 6px;
+}
+.input-area { display: none; }
+
+button {
+  background: #007acc;
+  color: black;
+  border: none;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button:hover {
+  background: #0060a8;
+}
+.quick-buttons {
+  display: flex;
+  justify-content: space-around;
+}
+.quick-buttons button {
+  flex: 1;
+  margin: 0 3px;
+  background: #f3f3f3;
+  color: #000;
+  border: 1px solid #ccc;
+}
+
+/* ★ 追加したのはここだけ ★ */
+/* チャット内で出てくる選択ボタンを白背景・黒文字に */
+.chat-body button {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #ccc;
+}
+.chat-body button:hover {
+  background: #f0f0f0;
+}
+</style>
+<script src="database.js"></script>
+</head>
+
+<body>
+<div class="chat-container">
+  <div class="chat-header">
+    <img src="my_icon.png" alt="bot">
+    大阪電子専門学校チャットボット
+  </div>
+  <div class="chat-body" id="chatBody"></div>
+  <div class="chat-footer">
+    <div class="quick-buttons">
+      <button onclick="quickAsk('学費')">学費</button>
+      <button onclick="quickAsk('オープンキャンパス')">オープンキャンパス</button>
+      <button onclick="quickAsk('学校紹介')">学校紹介</button>
+      <button onclick="quickAsk('よくある質問')">よくある質問</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function formatAsList(text) {
+  return text.split("\n").join("<br>");
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js')
+    .then(() => console.log('Service Worker registered'));
+}
+
+const chatBody = document.getElementById('chatBody');
+
+function addMessage(text, sender) {
+  const msg = document.createElement('div');
+  msg.className = 'message ' + sender;
+  if (sender === 'bot') {
+    msg.innerHTML = '<img src="my_character.png" width="32" height="32"><div class="bubble">'+text+'</div>';
+  } else {
+    msg.innerHTML = '<div class="bubble">'+text+'</div>';
+  }
+  chatBody.appendChild(msg);
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+
+window.onload = () => {
+  addMessage('こんにちは！👋 大阪電子専門学校チャットボットです。知りたいことを自由に聞いてください。', 'bot');
+}
+
+function quickAsk(text) {
+  addMessage(text, 'user');
+  botReply(text);
+}
+
+function botReply(text) {
+  if (database[text]) {
+    addMessage(formatAsList(database[text]), 'bot');
+    return;
+  }
+  if (text.includes('学費')) {
+    showFeeOptions();
+  } else if (text.includes('オープンキャンパス')) {
+    addMessage(formatAsList(database["オープンキャンパス"]), 'bot');
+  } else if (text.includes('学校紹介')) {
+    addMessage(formatAsList(database["学校紹介"]), 'bot');
+  } else if (text.includes('よくある質問')) {
+    showFaqOptions();
+  } else {
+    addMessage('・すみません、その質問にはまだ対応していません。', 'bot');
+  }
+}
+
+function showFeeOptions() {
+  addMessage('・学費について知りたい内容を選んでください。', 'bot');
+  const options = ['入学金', '授業料', '奨学金'];
+  const container = document.createElement('div');
+  container.className = 'options-container';
+  container.style.display = 'flex';
+  container.style.gap = '10px';
+  container.style.marginTop = '8px';
+
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = () => handleFeeChoice(opt);
+    container.appendChild(btn);
+  });
+
+  chatBody.appendChild(container);
+}
+
+function handleFeeChoice(choice) {
+  addMessage(choice + 'について知りたい', 'user');
+
+  if (choice === '入学金') {
+    addMessage(formatAsList(database["入学金"]), 'bot');
+  } else if (choice === '授業料') {
+    addMessage(formatAsList(database["授業料"]), 'bot');
+  } else if (choice === '奨学金') {
+    addMessage('・留学生ですか？日本人学生ですか？', 'bot');
+    const btns = document.createElement('div');
+    btns.style.display = 'flex';
+    btns.style.gap = '10px';
+    btns.style.marginTop = '8px';
+
+    const intlBtn = document.createElement('button');
+    intlBtn.textContent = '留学生';
+    intlBtn.onclick = () => addMessage(formatAsList(database["奨学金（留学生）"]), 'bot');
+
+    const jpBtn = document.createElement('button');
+    jpBtn.textContent = '日本人学生';
+    jpBtn.onclick = () => addMessage(formatAsList(database["奨学金（日本人学生）"]), 'bot');
+
+    btns.appendChild(intlBtn);
+    btns.appendChild(jpBtn);
+    chatBody.appendChild(btns);
+  }
+}
+
+function showFaqOptions() {
+  const options = ['学校アクセス','入学手続き','カリキュラム','学科コース','取得できる資格','就職','SNS','設備環境','編入実績'];
+  const container = document.createElement('div');
+  container.style.display = 'flex';
+  container.style.flexWrap = 'wrap';
+  container.style.gap = '6px';
+
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = () => handleFaqChoice(opt);
+    container.appendChild(btn);
+  });
+  chatBody.appendChild(container);
+}
+
+function handleFaqChoice(choice) {
+  addMessage(choice, 'user');
+
+  if (choice === '学校アクセス') {
+    addMessage(formatAsList(database["学校アクセス"]), 'bot');
+    return;
+  }
+
+if (choice === '就職') {
+    addMessage(formatAsList(database["就職"]), 'bot');
+    return;
+  }
+
+if (choice === '編入実績') {
+    addMessage(formatAsList(database["編入実績"]), 'bot');
+    return;
+  }
+
+if (choice === 'SNS') {
+    addMessage(formatAsList(database["SNS"]), 'bot');
+    return;
+  }
+
+  if (choice === 'カリキュラム') {
+    addMessage('コースを選択してください', 'bot');
+
+    const options = ['WEBデザイン','電子','電気設備','IT'];
+    const container = document.createElement('div');
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.gap = '8px';
+
+    options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.textContent = opt;
+      btn.onclick = () => {
+        addMessage(opt, 'user');
+        addMessage(formatAsList(database[opt]), 'bot');
+      };
+      container.appendChild(btn);
+    });
+
+    chatBody.appendChild(container);
+    return;
+  }
+
+  if (choice === '入学手続き') {
+    addMessage('以下から選択してください', 'bot');
+
+    const options = ['AO入試','一般入試','留学生入試'];
+    const container = document.createElement('div');
+    container.style.display = 'flex';
+    container.style.gap = '10px';
+
+    options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.textContent = opt;
+      btn.onclick = () => {
+        addMessage(opt, 'user');
+        let img = '';
+        if (opt === 'AO入試') img = 'normal_image.png';
+        if (opt === '一般入試') img = 'normal1_image.png';
+        if (opt === '留学生入試') img = 'normal2_image.png';
+        addMessage(`<img src="${img}" style="max-width:100%">`, 'bot');
+      };
+      container.appendChild(btn);
+    });
+
+    chatBody.appendChild(container);
+    return;
+  }
+
+
+  if (choice === '取得できる資格') {
+    addMessage('学科を選択してください', 'bot');
+    ['情報エンジニア学科','電子工学科','電気設備科'].forEach(opt => {
+      const btn = document.createElement('button');
+      btn.textContent = opt;
+      btn.onclick = () => addMessage(formatAsList(database[opt]), 'bot');
+      chatBody.appendChild(btn);
+    });
+    return;
+  }
+
+  if (choice === '設備環境') {
+    addMessage('確認したい設備を選択してください', 'bot');
+    ['教室','共有スペース','オンライン授業'].forEach(opt => {
+      const btn = document.createElement('button');
+      btn.textContent = opt;
+      btn.onclick = () => addMessage(formatAsList(database[opt]), 'bot');
+      chatBody.appendChild(btn);
+    });
+    return;
+  }
+
+  if (choice === '学科コース') {
+    addMessage('学科を選択してください', 'bot');
+
+    const departments = [
+      '💻 情報エンジニア科IT分野',
+      '🎨 情報エンジニア科デザイン分野',
+      '⚡ 電子工学科',
+      '🔌 電気設備科'
+    ];
+
+    const container = document.createElement('div');
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.gap = '8px';
+
+    departments.forEach(dep => {
+      const btn = document.createElement('button');
+      btn.textContent = dep;
+      btn.onclick = () => showCourseOptions(dep);
+      container.appendChild(btn);
+    });
+
+    chatBody.appendChild(container);
+    return;
+  }
+}
+
+/* ===== 学科ごとのコース表示 ===== */
+function showCourseOptions(department) {
+  addMessage(department, 'user');
+
+  let courses = [];
+
+  if (department.includes('IT分野')) {
+    courses = ['ITコース', 'パソコンメンテコース', 'ネットワークコース'];
+  } else if (department.includes('デザイン分野')) {
+    courses = ['WEBデザインコース', 'プロダクトデザインコース', 'グラフィックデザインコース'];
+  } else if (department.includes('電子工学科')) {
+    courses = ['ロボットコース', '電子コース', '家電サービスコース', '情報通信コース'];
+  } else if (department.includes('電気設備科')) {
+    courses = ['電気設備コース'];
+  }
+
+  const container = document.createElement('div');
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.style.gap = '8px';
+
+  courses.forEach(course => {
+    const btn = document.createElement('button');
+    btn.textContent = course;
+    btn.onclick = () => {
+      addMessage(course, 'user');
+      addMessage(formatAsList(database[course]), 'bot');
+    };
+    container.appendChild(btn);
+  });
+
+  chatBody.appendChild(container);
+}
+
+</script>
+</body>
+</html>
